@@ -1,0 +1,130 @@
+CREATE DATABASE IF NOT EXISTS cocoerp CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE cocoerp;
+
+-- 1. Item Category
+CREATE TABLE IF NOT EXISTS item_categories (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  category_name VARCHAR(150) NOT NULL UNIQUE,
+  category_code VARCHAR(50) NOT NULL UNIQUE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- 2. Item Master
+CREATE TABLE IF NOT EXISTS items (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  item_name VARCHAR(200) NOT NULL,
+  category_id INT NOT NULL,
+  item_code VARCHAR(60) NOT NULL UNIQUE,
+  print_name VARCHAR(200) NOT NULL,
+  uom VARCHAR(50) NOT NULL,
+  sales_price DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  current_stock DECIMAL(12, 3) NOT NULL DEFAULT 0.000,
+  avg_cost DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_items_category FOREIGN KEY (category_id) REFERENCES item_categories(id) ON DELETE RESTRICT
+);
+
+-- 3. Vendor Details
+CREATE TABLE IF NOT EXISTS vendors (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  vendor_name VARCHAR(200) NOT NULL,
+  address TEXT,
+  number VARCHAR(30) NOT NULL,
+  contact_person_name VARCHAR(150),
+  gst_number VARCHAR(30),
+  alternate_name VARCHAR(150),
+  alternate_number VARCHAR(30),
+  bank_details TEXT,
+  payment_terms VARCHAR(150),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- 4. Customer Details
+CREATE TABLE IF NOT EXISTS customers (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  customer_name VARCHAR(200) NOT NULL,
+  address TEXT,
+  number VARCHAR(30) NOT NULL,
+  contact_person_name VARCHAR(150),
+  gst_number VARCHAR(30),
+  alternate_name VARCHAR(150),
+  alternate_number VARCHAR(30),
+  bank_details TEXT,
+  payment_terms VARCHAR(150),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- 5. GRN Header & Line Items (Goods Receipt Note - Own Record & Vendor Copy)
+CREATE TABLE IF NOT EXISTS grns (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  grn_no VARCHAR(60) NOT NULL UNIQUE,
+  grn_date DATE NOT NULL,
+  vendor_id INT NOT NULL,
+  vendor_bill_no VARCHAR(100) NOT NULL,
+  vendor_bill_date DATE NOT NULL,
+  notes TEXT,
+  total_value DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_grns_vendor FOREIGN KEY (vendor_id) REFERENCES vendors(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS grn_items (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  grn_id INT NOT NULL,
+  item_id INT NOT NULL,
+  item_quantity DECIMAL(12, 3) NOT NULL,
+  uom VARCHAR(50) NOT NULL,
+  item_value DECIMAL(12, 2) NOT NULL,
+  total_value DECIMAL(14, 2) NOT NULL,
+  CONSTRAINT fk_grn_items_grn FOREIGN KEY (grn_id) REFERENCES grns(id) ON DELETE CASCADE,
+  CONSTRAINT fk_grn_items_item FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE RESTRICT
+);
+
+-- 6. Sales Header & Line Items (Sales & Item Sales)
+CREATE TABLE IF NOT EXISTS sales (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  sale_no VARCHAR(60) NOT NULL UNIQUE,
+  sale_date DATE NOT NULL,
+  customer_id INT NOT NULL,
+  payment_status ENUM('Paid', 'Pending', 'Partial') DEFAULT 'Paid',
+  notes TEXT,
+  total_value DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_sales_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS sale_items (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  sale_id INT NOT NULL,
+  item_id INT NOT NULL,
+  item_qty DECIMAL(12, 3) NOT NULL,
+  item_price DECIMAL(12, 2) NOT NULL,
+  uom VARCHAR(50) NOT NULL,
+  total_value DECIMAL(14, 2) NOT NULL,
+  CONSTRAINT fk_sale_items_sale FOREIGN KEY (sale_id) REFERENCES sales(id) ON DELETE CASCADE,
+  CONSTRAINT fk_sale_items_item FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE RESTRICT
+);
+
+-- 7. Stock Ledger (for complete stock movement audit trail)
+CREATE TABLE IF NOT EXISTS stock_ledger (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  item_id INT NOT NULL,
+  movement_type ENUM('IN', 'OUT') NOT NULL,
+  ref_type ENUM('GRN', 'SALE') NOT NULL,
+  ref_id INT NOT NULL,
+  ref_no VARCHAR(60) NOT NULL,
+  party_name VARCHAR(200),
+  qty_change DECIMAL(12, 3) NOT NULL,
+  unit_value DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  total_value DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
+  balance_qty DECIMAL(12, 3) NOT NULL DEFAULT 0.000,
+  movement_date DATE NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_ledger_item FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE
+);
